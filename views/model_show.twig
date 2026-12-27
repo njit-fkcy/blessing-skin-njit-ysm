@@ -1,0 +1,134 @@
+{% extends 'skinlib.base' %}
+
+{% block title %}{{ model.name }}{% endblock %}
+
+{% block content %}
+  <div class="content-wrapper">
+    <div class="container">
+      <div class="content-header">
+        <div class="container-fluid">
+          <div class="d-flex justify-content-between flex-wrap">
+            <div>
+              <h1 class="m-0">{{ model.name }}</h1>
+            </div>
+            <div>
+              <a class="btn btn-default" href="{{ url('models') }}">返回模型库</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="content">
+        <div class="container-fluid">
+          {% if msg %}
+            <div class="alert alert-success">{{ msg }}</div>
+          {% endif %}
+          {% if err %}
+            <div class="alert alert-danger">{{ err }}</div>
+          {% endif %}
+          <div class="row">
+            <div class="col-md-5 mb-3">
+              {% if model.preview_urls is not empty %}
+                <img id="njit-ysm-main-preview" src="{{ model.preview_urls[0] }}" alt="{{ model.name }}" class="img-fluid rounded" style="background:#fff;max-height:460px;width:100%;object-fit:contain;border:1px solid #eee;">
+                {% if model.preview_urls|length > 1 %}
+                  <div class="d-flex flex-wrap mt-2">
+                    {% for url in model.preview_urls %}
+                      <img src="{{ url }}" alt="" class="rounded mr-2 mb-2 njit-ysm-thumb" data-src="{{ url }}" style="width:64px;height:64px;object-fit:contain;background:#fff;cursor:pointer;border:2px solid {{ loop.first ? '#17a2b8' : '#eee' }};">
+                    {% endfor %}
+                  </div>
+                  <div class="small text-muted">预览为模型真实 3D 渲染效果（默认 3/4 正面，可点击切换其他视角）。</div>
+                {% endif %}
+              {% else %}
+                <div class="d-flex align-items-center justify-content-center bg-light rounded" style="height:260px;">
+                  <i class="fas fa-cube fa-4x text-secondary" aria-hidden="true"></i>
+                </div>
+              {% endif %}
+            </div>
+            <div class="col-md-7">
+              <table class="table table-sm">
+                <tbody>
+                  <tr><th style="width:110px;">作者</th><td>{{ model.author ?: '-' }}</td></tr>
+                  <tr><th>上传者</th><td>{{ model.uploader ?: '-' }}</td></tr>
+                  <tr><th>许可协议</th><td>{{ model.license ?: '-' }}</td></tr>
+                  <tr><th>文件大小</th><td>{{ model.size_human }}</td></tr>
+                  <tr><th>模型 ID</th><td><code>{{ model.id }}</code></td></tr>
+                  <tr><th>选用人数</th><td>{{ model.selectCount }}</td></tr>
+                </tbody>
+              </table>
+              {% if model.description %}
+                <div class="p-2 bg-light rounded" style="white-space:pre-wrap;">{{ model.description }}</div>
+              {% endif %}
+              <div class="mt-3">
+                {% if logged_in %}
+                  {% if in_closet %}
+                    <a class="btn btn-success" href="{{ url('user/closet') }}"><i class="fas fa-check" aria-hidden="true"></i>&nbsp;已在我的衣柜 · 前往衣柜选用</a>
+                  {% else %}
+                    <form method="post" action="{{ url('ysm/closet/' ~ model.id) }}" class="d-inline">
+                      <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>&nbsp;加入我的衣柜</button>
+                    </form>
+                    <span class="small text-muted ml-2">加入衣柜后才能在「我的衣柜」选择要使用的服务器。</span>
+                  {% endif %}
+                {% else %}
+                  <a class="btn btn-primary" href="{{ url('auth/login') }}">登录后加入我的衣柜</a>
+                  <span class="small text-muted ml-2">先加入衣柜，再到「我的衣柜」选择要使用的服务器。</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <h4 class="mt-4">支持的服务器</h4>
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th>服务器</th>
+                <th>状态</th>
+                <th>模型下发</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in servers %}
+                <tr>
+                  <td>{{ s.name }} <code>{{ s.id }}</code></td>
+                  <td>
+                    {% if s.online %}
+                      <span class="badge badge-success">在线</span>
+                    {% else %}
+                      <span class="badge badge-secondary">离线</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if s.hasModel %}
+                      <span class="badge badge-info">已下发</span>
+                    {% else %}
+                      <span class="badge badge-light">未下发</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="3" class="text-muted">当前没有支持 YSM 的服务器</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}
+
+{% block before_foot %}
+  <script>
+    (function () {
+      var main = document.getElementById('njit-ysm-main-preview');
+      if (!main) return;
+      document.querySelectorAll('.njit-ysm-thumb').forEach(function (img) {
+        img.addEventListener('click', function () {
+          main.src = img.getAttribute('data-src');
+          document.querySelectorAll('.njit-ysm-thumb').forEach(function (o) { o.style.borderColor = 'transparent'; });
+          img.style.borderColor = '#17a2b8';
+        });
+      });
+    })();
+  </script>
+{% endblock %}

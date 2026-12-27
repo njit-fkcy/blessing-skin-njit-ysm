@@ -1,0 +1,81 @@
+{% extends 'skinlib.base' %}
+
+{% block title %}模型库{% endblock %}
+
+{% block content %}
+  <div class="content-wrapper">
+    <div class="container">
+      <div class="content-header">
+        <div class="container-fluid">
+          <div class="d-flex justify-content-between flex-wrap">
+            <div>
+              <h1 class="m-0">模型库</h1>
+            </div>
+            <div>
+              <a class="btn btn-primary" href="{{ url('user/ysm') }}">
+                <i class="fas fa-upload" aria-hidden="true"></i>&nbsp;上传模型
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="content">
+        <div class="container-fluid">
+          {% if msg %}
+            <div class="alert alert-success">{{ msg }}</div>
+          {% endif %}
+          {% if err %}
+            <div class="alert alert-danger">{{ err }}</div>
+          {% endif %}
+
+          <p class="text-muted">
+            YSM（是，史蒂夫模型）玩家模型，预览为模型真实 3D 渲染效果。公开模型可在此浏览；登录后点击「加入我的衣柜」，加入后才能前往「我的衣柜」选择要使用的服务器；仅上传者自己可用的模型不会出现在这里。
+          </p>
+
+          {% if models is empty %}
+            <div class="alert alert-info">
+              还没有公开模型，<a href="{{ url('user/ysm') }}">上传第一个</a>吧。
+            </div>
+          {% else %}
+            <div class="row">
+              {% for m in models %}
+                <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4">
+                  <div class="card h-100">
+                    {% if m.preview_url %}
+                      <img class="card-img-top" src="{{ m.preview_url }}" alt="{{ m.name }}" style="height:220px;object-fit:contain;background:#fff;padding:4px;" loading="lazy">
+                    {% else %}
+                      <div class="d-flex align-items-center justify-content-center bg-light" style="height:220px;">
+                        <i class="fas fa-cube fa-3x text-secondary" aria-hidden="true"></i>
+                      </div>
+                    {% endif %}
+                    <div class="card-body">
+                      <h5 class="card-title mb-1">{{ m.name }}</h5>
+                      <p class="card-text small text-muted mb-1">作者：{{ m.author ?: '未填写' }}</p>
+                      <p class="card-text small text-muted mb-1">上传者：{{ m.uploader ?: '-' }}</p>
+                      <p class="card-text small text-muted mb-0">{{ m.size_human }} · {{ m.selectCount }} 人选用</p>
+                    </div>
+                    <div class="card-footer">
+                      {% if logged_in %}
+                        {% if m.in_closet %}
+                          <a class="btn btn-sm btn-success btn-block" href="{{ url('user/closet') }}"><i class="fas fa-check" aria-hidden="true"></i>&nbsp;已在我的衣柜</a>
+                        {% else %}
+                          <form method="post" action="{{ url('ysm/closet/' ~ m.id) }}" class="mb-2">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-primary btn-block"><i class="fas fa-plus" aria-hidden="true"></i>&nbsp;加入我的衣柜</button>
+                          </form>
+                        {% endif %}
+                      {% else %}
+                        <a class="btn btn-sm btn-primary btn-block mb-2" href="{{ url('auth/login') }}">登录后加入衣柜</a>
+                      {% endif %}
+                      <a class="btn btn-sm btn-info btn-block" href="{{ url('models/' ~ m.id) }}">查看详情</a>
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}

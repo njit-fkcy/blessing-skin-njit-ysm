@@ -1,0 +1,7 @@
+secrets.json
+node_modules/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+*.log

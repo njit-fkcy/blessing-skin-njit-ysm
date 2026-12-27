@@ -1,0 +1,17 @@
+{
+  "name": "njit-ysm",
+  "version": "1.0.0",
+  "title": "NJIT YSM 模型库",
+  "description": "YSM（是，史蒂夫模型）玩家模型上传、审核与公开模型库，经通用中控 njit-hub 下发到支持 YSM 的服务器",
+  "author": "NJIT MCL",
+  "namespace": "NjitYsm",
+  "require": {
+    "blessing-skin-server": "^6.0.0"
+  },
+  "enchants": {
+    "icon": {
+      "fa": "cube",
+      "bg": "primary"
+    }
+  }
+}

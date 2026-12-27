@@ -1,0 +1,202 @@
+{% extends 'skinlib.base' %}
+
+{% block title %}上传 YSM 模型{% endblock %}
+
+{% block content %}
+  <div class="content-wrapper">
+    <div class="container">
+      <div class="content-header">
+        <div class="container-fluid">
+          <div class="d-flex justify-content-between flex-wrap">
+            <div>
+              <h1 class="m-0">上传 YSM 模型</h1>
+            </div>
+            <div>
+              <a class="btn btn-default" href="{{ url('models') }}">模型库</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="content">
+        <div class="container-fluid">
+          {% if msg %}
+            <div class="alert alert-success">{{ msg }}</div>
+          {% endif %}
+          {% if err %}
+            <div class="alert alert-danger">{{ err }}</div>
+          {% endif %}
+
+          <div class="card card-primary">
+            <div class="card-header">
+              <h3 class="card-title">上传新模型</h3>
+            </div>
+            <form method="post" action="{{ url('user/ysm/upload') }}" enctype="multipart/form-data">
+              <input type="hidden" name="_token" value="{{ csrf_token() }}">
+              <div class="card-body">
+                <div class="form-group">
+                  <label>模型文件（zip / ysm）</label>
+                  <input type="file" class="form-control-file" name="model" accept=".zip,.ysm" required>
+                  <small class="form-text text-muted">
+                    支持两种格式，单个文件不超过 100MB：① zip——将模型文件夹直接压缩（压缩包根目录或唯一一层文件夹内需有 ysm.json）；② ysm——YSM 模组内通过 <code>/ysm export</code> 导出的加密单文件模型（.ysm）。
+                    上传后会由 AI 只判断是否含有违法内容；通过后模型会默认进入「我的衣柜」，你在「我的衣柜」中勾选要使用的服务器后才会按需下发到对应服务器。
+                  </small>
+                </div>
+                <div class="form-group">
+                  <label>显示名称</label>
+                  <input type="text" class="form-control" name="name" maxlength="100" required>
+                </div>
+                <div class="form-row">
+                  <div class="form-group col-md-6">
+                    <label>原作者（选填）</label>
+                    <input type="text" class="form-control" name="author" maxlength="100">
+                  </div>
+                  <div class="form-group col-md-6">
+                    <label>许可协议（选填）</label>
+                    <input type="text" class="form-control" name="license" maxlength="100" placeholder="例如 CC BY-NC-SA 4.0">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>简介（选填）</label>
+                  <textarea class="form-control" name="description" rows="3" maxlength="2000"></textarea>
+                </div>
+                <div class="form-group">
+                  <label>我的游戏 ID（用于授权给自己，多个用逗号分隔）</label>
+                  <input type="text" class="form-control" name="players" value="{{ default_players|join(', ') }}" placeholder="例如 xwan5840">
+                  <small class="form-text text-muted">仅上传者自己可用时只授权给这些游戏 ID；公开模型时也会先授权给它们，其他玩家可在「我的衣柜」选用。</small>
+                </div>
+                <div class="form-group">
+                  <label>可见性</label>
+                  <div>
+                    <div class="form-check form-check-inline">
+                      <input class="form-check-input" type="radio" name="visibility" id="vis-private" value="private" checked>
+                      <label class="form-check-label" for="vis-private">仅上传者自己可用</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                      <input class="form-check-input" type="radio" name="visibility" id="vis-public" value="public">
+                      <label class="form-check-label" for="vis-public">公开（进入模型库，所有人可在「我的衣柜」选用）</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card-footer">
+                <button type="submit" class="btn btn-primary">提交审核并上传</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card card-info mt-3">
+            <div class="card-header">
+              <h3 class="card-title">批量上传</h3>
+            </div>
+            <form id="njit-ysm-batch-form" method="post" action="{{ url('user/ysm/upload') }}" enctype="multipart/form-data">
+              <input type="hidden" name="_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="auto_name" value="1">
+              <div class="card-body">
+                <div class="form-group">
+                  <label for="njit-ysm-batch-files">选择多个模型文件（zip / ysm）</label>
+                  <input type="file" class="form-control-file" id="njit-ysm-batch-files" name="model" accept=".zip,.ysm" multiple required>
+                  <small class="form-text text-muted">
+                    一次可选择多个 <code>.zip</code> / <code>.ysm</code> 模型（单次最多 50 个，单个不超过 100MB），按顺序逐个上传。
+                    每个模型都会自动渲染真实 3D 预览并由 AI 判断是否含有违法内容；显示名称、作者、许可协议、简介优先从模型内 ysm.json / info.json 元数据读取，缺失时使用文件名作为名称。
+                    上传期间请保持本页面打开，复杂模型渲染预览可能需要数十秒。
+                  </small>
+                </div>
+                <div class="form-row">
+                  <div class="form-group col-md-7">
+                    <label for="njit-ysm-batch-players">我的游戏 ID（用于授权给自己，多个用逗号分隔）</label>
+                    <input type="text" class="form-control" id="njit-ysm-batch-players" name="players" value="{{ default_players|join(', ') }}" placeholder="例如 xwan5840">
+                  </div>
+                  <div class="form-group col-md-5">
+                    <label for="njit-ysm-batch-visibility">可见性（对本批次全部模型生效）</label>
+                    <select class="form-control" id="njit-ysm-batch-visibility" name="visibility">
+                      <option value="private" selected>仅上传者自己可用</option>
+                      <option value="public">公开（进入模型库，所有人可在「我的衣柜」选用）</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="njit-ysm-batch-progress" class="mt-2"></div>
+              </div>
+              <div class="card-footer d-flex align-items-center flex-wrap">
+                <button type="submit" class="btn btn-info" id="njit-ysm-batch-submit">开始批量上传</button>
+                <span id="njit-ysm-batch-summary" class="ml-2 small text-muted"></span>
+              </div>
+            </form>
+          </div>
+
+          <div class="card mt-3">
+            <div class="card-header">
+              <h3 class="card-title">我的模型</h3>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                  <thead>
+                    <tr>
+                      <th>模型 ID</th>
+                      <th>名称</th>
+                      <th>可见性</th>
+                      <th>授权玩家</th>
+                      <th>下发服务器</th>
+                      <th>状态</th>
+                      <th>提交时间</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for m in mine %}
+                      <tr>
+                        <td><code>{{ m.id }}</code></td>
+                        <td>
+                          {% if m.visibility == 'public' %}
+                            <a href="{{ url('models/' ~ m.id) }}">{{ m.name }}</a>
+                          {% else %}
+                            {{ m.name }}
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if m.visibility == 'public' %}
+                            <span class="badge badge-info">公开</span>
+                          {% else %}
+                            <span class="badge badge-secondary">仅自己</span>
+                          {% endif %}
+                        </td>
+                        <td>{{ m.players|join(', ') }}</td>
+                        <td>{{ m.nodes|join(', ') }}</td>
+                        <td>
+                          {% if m.status == 'active' %}
+                            <span class="badge badge-success">已启用</span>
+                          {% else %}
+                            <span class="badge badge-danger">{{ m.status }}</span>
+                          {% endif %}
+                        </td>
+                        <td>{{ m.createdAt }}</td>
+                        <td>
+                          {% if m.in_closet %}
+                            <a class="btn btn-sm btn-success mb-1" href="{{ url('user/closet') }}">已在衣柜</a>
+                          {% else %}
+                            <form method="post" action="{{ url('ysm/closet/' ~ m.id) }}" class="mb-1">
+                              <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                              <button type="submit" class="btn btn-sm btn-primary">加入衣柜</button>
+                            </form>
+                          {% endif %}
+                          <form method="post" action="{{ url('user/ysm/' ~ m.id ~ '/delete') }}" onsubmit="return confirm('确定删除该模型？服务器会同步移除。');">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                          </form>
+                        </td>
+                      </tr>
+                    {% else %}
+                      <tr>
+                        <td colspan="8" class="text-muted p-3">你还没有上传过模型。</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}
