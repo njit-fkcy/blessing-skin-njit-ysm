@@ -37,9 +37,10 @@
     var html = '';
     html += '<div class="card-header d-flex justify-content-between align-items-center">';
     html += '<h3 class="card-title mb-0"><i class="fas fa-cube" aria-hidden="true"></i>&nbsp;YSM 模型</h3>';
-    html += '<a class="btn btn-sm btn-primary" href="/models"><i class="fas fa-plus" aria-hidden="true"></i>&nbsp;去模型库添加模型</a>';
+    html += '<div><a class="btn btn-sm btn-primary mr-1" href="/models"><i class="fas fa-plus" aria-hidden="true"></i>&nbsp;去模型库添加模型</a><a class="btn btn-sm btn-default mr-1" href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">服主接入教程</a><a class="btn btn-sm btn-default" href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">统一授权控制台 ↗</a></div>';
     html += '</div><div class="card-body">';
     html += '<p class="text-muted small mb-3">这里只显示已加入你衣柜的模型。勾选希望使用该模型的服务器，进入服务器后会自动授权；游戏内按 <code>Alt+Y</code> 选择模型即可。添加新模型请到 <a href="/models">模型库</a>，移出衣柜会同时取消该模型的使用授权。</p>';
+    html += '<div class="alert alert-info small">服主 / 加盟服务器接入 YSM 模型库，请查看 <a href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">服主接入教程</a>，并在 <a href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">统一授权控制台</a> 管理服务器节点与权限。</div>';
 
     var servers = data.servers || [];
     var models = data.models || [];

@@ -12,6 +12,8 @@
               <h1 class="m-0">模型库</h1>
             </div>
             <div>
+              <a class="btn btn-default" href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">服主接入教程</a>
+              <a class="btn btn-default" href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">统一授权控制台 ↗</a>
               <a class="btn btn-primary" href="{{ url('user/ysm') }}">
                 <i class="fas fa-upload" aria-hidden="true"></i>&nbsp;上传模型
               </a>
@@ -31,6 +33,12 @@
           <p class="text-muted">
             YSM（是，史蒂夫模型）玩家模型，预览为模型真实 3D 渲染效果。公开模型可在此浏览；登录后点击「加入我的衣柜」，加入后才能前往「我的衣柜」选择要使用的服务器；仅上传者自己可用的模型不会出现在这里。
           </p>
+          <div class="alert alert-info">
+            <strong>玩家：</strong>浏览模型 → 加入我的衣柜 → 在衣柜选择服务器 → 进服按 <code>Alt+Y</code> 选择模型。
+            &nbsp;|&nbsp; <strong>服主 / 加盟服务器：</strong>YSM 模型库已接入统一授权体系，MC 服务器通过 <code>njit-ysm-sync</code> 节点接入统一中控。
+            <a href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">查看 YSM 服主接入教程 →</a>
+            <a href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">进入统一授权控制台 →</a>
+          </div>
 
           {% if models is empty %}
             <div class="alert alert-info">

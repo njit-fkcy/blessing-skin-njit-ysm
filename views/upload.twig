@@ -13,6 +13,8 @@
             </div>
             <div>
               <a class="btn btn-default" href="{{ url('models') }}">模型库</a>
+              <a class="btn btn-default" href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">服主接入教程</a>
+              <a class="btn btn-default" href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">统一授权控制台 ↗</a>
             </div>
           </div>
         </div>
@@ -25,6 +27,12 @@
           {% if err %}
             <div class="alert alert-danger">{{ err }}</div>
           {% endif %}
+
+          <div class="alert alert-info">
+            <strong>服主 / 加盟服务器接入：</strong>MC 服务器通过 <code>njit-ysm-sync</code> 节点接入统一授权中控，玩家选服授权后模型会按需同步到服务器。
+            <a href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">查看 YSM 服主接入教程 →</a>
+            <a href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">进入统一授权控制台 →</a>
+          </div>
 
           <div class="card card-primary">
             <div class="card-header">
