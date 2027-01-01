@@ -5,7 +5,12 @@
 ## 功能
 
 - **模型库**：独立页面 `/models`、`/models/<id>`，展示真实 3D 渲染预览、作者、上传者、许可协议、作者简介、AI 看图说明（如有）、支持服务器与选用人数；登录后可「加入我的衣柜」。
-- **模型检索**：`/models` 顶部搜索框（`?q=关键词&tag=标签`），调用中控 `/admin/ysm/search`（P1 作者简介 + P0.5 AI 触发词/标签）；搜索结果按相关度排序并展示标签、触发词与一句摘要，热门标签可点选过滤，空结果给出明确提示。
+- **模型检索（常规浏览器式）**：`/models` 顶部搜索框（`?q=关键词&tags=标签1,标签2&sort=&page=`），调用中控 `/admin/ysm/search`（P1 作者简介 + P0.5 AI 触发词/标签）：
+  - 输入联想下拉（防抖 200ms 调 `/models/suggest`，分组显示模型名 / 关键词 / 标签，支持 ↑↓ 选择、回车跳转或筛选、Esc 关闭）；聚焦空输入框显示本地最近搜索（localStorage，最多 8 条，可一键清空）。
+  - 无刷新检索：表单提交、标签筛选、排序切换、翻页均走 `/models/results` 局部返回 HTML 并 `history.pushState` 同步 URL，浏览器前进/后退可回放。
+  - 分页（每页 12 个，带上一页/下一页/页码窗口）；排序支持相关度 / 最新上传 / 选用最多。
+  - 标签筛选：热门标签 +「按标签筛选」分组面板（风格/角色/服装/题材/道具/配色），点击累加（AND）再点取消。
+  - 关键词在结果卡标题、触发词与摘要中 `<mark>` 高亮；空结果给出提示与「查看全部模型」入口。
 - **上传**：`/user/ysm` 支持单文件上传和批量上传（多选最多 50 个 `.zip` / `.ysm`，顺序上传、自动读取模型元数据、自动渲染 3D 预览、AI 审核），上传后默认进入自己的衣柜；「我的模型」列表支持加入衣柜/删除。
 - **我的衣柜**：向 `/user/closet` 注入 `closet-ysm.js`，只展示已加入衣柜的模型；可按服务器勾选使用授权，支持「移出衣柜」（同时撤销该模型的使用授权）。
 - **中控代理**：所有数据读写通过本机 `njit-hub` 管理 API（`plugins/njit-ysm/secrets.json` 配置地址与令牌）。
@@ -16,7 +21,8 @@
 |---|---|
 | `bootstrap.php` | 路由注册、侧边栏「模型库」入口、衣柜/上传页脚本注入 |
 | `src/Controllers/YsmController.php` | 页面与中控 API 代理、上传/批量上传 JSON 支持、衣柜加入/移出、选服授权校验 |
-| `views/models.twig` | 公开模型库列表 |
+| `views/models.twig` | 公开模型库列表（搜索框、联想下拉、标签筛选面板、内联检索脚本） |
+| `views/_results.twig` | 结果区局部模板（摘要、结果卡、空态与分页，供整页与 AJAX 复用） |
 | `views/model_show.twig` | 模型详情与 3D 预览切换 |
 | `views/upload.twig` | 单文件上传、批量上传与我的模型列表 |
 | `assets/closet-ysm.js` | 我的衣柜 YSM 卡片与服务器选择/移出衣柜 |
@@ -27,7 +33,9 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/models` | 公开模型库（支持 `?q=` 检索、`?tag=` 标签过滤） |
+| GET | `/models` | 公开模型库（支持 `?q=` 检索、`?tags=` 多标签 AND、`?sort=` 排序、`?page=` 分页；兼容旧 `?tag=`） |
+| GET | `/models/suggest?q=` | 搜索联想 JSON（模型名 / 关键词 / 标签，代理中控 `/admin/ysm/suggest`） |
+| GET | `/models/results` | 无刷新检索 JSON（`html` 结果区 + `total/page/pages/sort/tags/summary`） |
 | GET | `/models/{model}` | 模型详情 |
 | GET | `/user/ysm` | 上传页与我的模型（需登录） |
 | POST | `/user/ysm/upload` | 上传模型（普通表单或 AJAX/JSON；`auto_name=1` 支持自动取名） |

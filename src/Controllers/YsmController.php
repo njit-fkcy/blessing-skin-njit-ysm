@@ -183,59 +183,359 @@ class YsmController extends Controller
 
     // ---------- 独立模型库 ----------
 
+    private const PER_PAGE = 12;
+    private const SORTS = ['relevance' => '相关度', 'newest' => '最新上传', 'popular' => '选用最多'];
+    private const TAG_GROUPS = ['风格', '角色', '服装', '题材', '道具', '配色'];
+
     public function index(Request $request)
+    {
+        $data = $this->buildListing($request);
+        $data['results_html'] = view('NjitYsm::_results', $data)->render();
+        $data['hot_tags'] = $this->hotTagLinks($data);
+        $data['tag_groups'] = $this->tagGroupLinks($data);
+        $data['msg'] = session()->pull('ysm_message');
+        $data['err'] = session()->pull('ysm_error');
+
+        return view('NjitYsm::models', $data);
+    }
+
+    public function results(Request $request)
+    {
+        $data = $this->buildListing($request);
+
+        return response()->json([
+            'ok' => true,
+            'html' => view('NjitYsm::_results', $data)->render(),
+            'q' => $data['q'],
+            'tags' => $data['tags'],
+            'sort' => $data['sort'],
+            'page' => $data['page'],
+            'pages' => $data['pages'],
+            'total' => $data['total'],
+            'is_search' => $data['is_search'],
+            'summary' => $data['summary'],
+        ]);
+    }
+
+    public function suggest(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $q = mb_substr($q, 0, 32);
+        if ($q === '') {
+            return response()->json(['ok' => true, 'q' => '', 'models' => [], 'tags' => [], 'terms' => []]);
+        }
+        $r = $this->hub('GET', '/admin/ysm/suggest?' . http_build_query(['q' => $q, 'limit' => 6]));
+        $data = ($r['status'] === 200 && is_array($r['json'])) ? $r['json'] : [];
+        $models = [];
+        foreach (array_slice((array) ($data['models'] ?? []), 0, 6) as $m) {
+            $id = (string) ($m['id'] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $models[] = ['id' => $id, 'name' => (string) ($m['name'] ?? ''), 'url' => url('models/' . $id)];
+        }
+        $tags = [];
+        foreach (array_slice((array) ($data['tags'] ?? []), 0, 6) as $t) {
+            $tg = (string) ($t['tag'] ?? '');
+            if ($tg !== '') {
+                $tags[] = ['tag' => $tg, 'count' => (int) ($t['count'] ?? 0)];
+            }
+        }
+        $terms = [];
+        foreach (array_slice((array) ($data['terms'] ?? []), 0, 8) as $term) {
+            if (is_string($term) && $term !== '') {
+                $terms[] = $term;
+            }
+        }
+
+        return response()->json(['ok' => true, 'q' => $q, 'models' => $models, 'tags' => $tags, 'terms' => $terms]);
+    }
+
+    private function listingState(Request $request): array
+    {
+        $q = trim((string) $request->query('q', ''));
+        $q = mb_substr($q, 0, 64);
+        $tags = [];
+        $raw = $request->query('tag', '');
+        $rawMore = (string) $request->query('tags', '');
+        $candidates = array_merge((array) $raw, explode(',', $rawMore));
+        foreach ($candidates as $t) {
+            $t = trim((string) $t);
+            if ($t !== '' && !in_array($t, $tags, true)) {
+                $tags[] = mb_substr($t, 0, 40);
+            }
+            if (count($tags) >= 6) {
+                break;
+            }
+        }
+        $sort = (string) $request->query('sort', '');
+        if (!isset(self::SORTS[$sort])) {
+            $sort = $q !== '' ? 'relevance' : 'newest';
+        }
+        if ($q === '' && $sort === 'relevance') {
+            $sort = 'newest';
+        }
+        $page = (int) $request->query('page', 1);
+        if ($page < 1) {
+            $page = 1;
+        }
+        if ($page > 999) {
+            $page = 999;
+        }
+
+        return ['q' => $q, 'tags' => $tags, 'sort' => $sort, 'page' => $page];
+    }
+
+    private function buildListing(Request $request): array
     {
         $loggedIn = Auth::check();
         $inCloset = $loggedIn ? array_flip($this->closetIds($this->accountId())) : [];
-        $q = trim((string) $request->query('q', ''));
-        $tag = trim((string) $request->query('tag', ''));
-        $isSearch = $q !== '' || $tag !== '';
-        $models = [];
+        $state = $this->listingState($request);
+        $q = $state['q'];
+        $tags = $state['tags'];
+        $sort = $state['sort'];
+        $page = $state['page'];
+        $perPage = self::PER_PAGE;
+        $isSearch = $q !== '' || !empty($tags);
+        $total = 0;
+        $items = [];
         if ($isSearch) {
             // 宫殿化检索：P1 简介 / P0.5 触发词与标签 / P2 仅给预览与下载指针
-            foreach ($this->searchModels($q, $tag) as $item) {
-                $d = $this->decorate($item);
-                $d['in_closet'] = isset($inCloset[$d['id']]);
-                $models[] = $d;
+            $res = $this->searchModelsPage($q, $tags, $sort, $page, $perPage);
+            $total = (int) ($res['total'] ?? 0);
+            $items = (array) ($res['results'] ?? []);
+            $pages = max(1, (int) ceil($total / $perPage));
+            if ($items === [] && $total > 0 && $page > $pages) {
+                $page = $pages;
+                $res = $this->searchModelsPage($q, $tags, $sort, $page, $perPage);
+                $items = (array) ($res['results'] ?? []);
             }
         } else {
             foreach ($this->allModels() as $m) {
                 if (($m['status'] ?? '') === 'active' && ($m['visibility'] ?? '') === 'public') {
-                    $d = $this->decorate($m);
-                    $d['in_closet'] = isset($inCloset[$d['id']]);
-                    $models[] = $d;
+                    $items[] = $m;
                 }
             }
+            if ($sort === 'popular') {
+                usort($items, function ($a, $b) {
+                    $c = ((int) ($b['selectCount'] ?? 0)) <=> ((int) ($a['selectCount'] ?? 0));
+
+                    return $c !== 0 ? $c : strcmp((string) ($b['createdAt'] ?? ''), (string) ($a['createdAt'] ?? ''));
+                });
+            } else {
+                $sort = 'newest';
+                usort($items, function ($a, $b) {
+                    return strcmp((string) ($b['createdAt'] ?? ''), (string) ($a['createdAt'] ?? ''))
+                        ?: strcmp((string) ($b['id'] ?? ''), (string) ($a['id'] ?? ''));
+                });
+            }
+            $total = count($items);
+            $pages = max(1, (int) ceil($total / $perPage));
+            if ($page > $pages) {
+                $page = $pages;
+            }
+            $items = array_slice($items, ($page - 1) * $perPage, $perPage);
+        }
+        $models = [];
+        foreach ($items as $item) {
+            $d = $this->decorate($item);
+            $d['in_closet'] = isset($inCloset[$d['id'] ?? '']);
+            $d['name_html'] = '';
+            $d['summary_html'] = '';
+            $d['cue_items'] = [];
+            if ($isSearch && $q !== '') {
+                $d['name_html'] = $this->highlight((string) ($d['name'] ?? ''), $q);
+                $d['summary_html'] = $this->highlight((string) ($d['summary'] ?? ''), $q);
+                $cues = [];
+                foreach ((array) ($d['cues'] ?? []) as $c) {
+                    $c = (string) $c;
+                    $cues[] = ['html' => $this->highlight($c, $q)];
+                }
+                $d['cue_items'] = array_slice($cues, 0, 6);
+            }
+            $models[] = $d;
+        }
+        $base = url('models');
+        $bits = [];
+        if ($q !== '') {
+            $bits[] = '关键词「' . $q . '」';
+        }
+        if (!empty($tags)) {
+            $bits[] = '标签「' . implode(' + ', $tags) . '」';
+        }
+        $summary = ($bits ? implode(' ', $bits) . ' · ' : '') . '共 ' . $total . ' 个模型 · 第 ' . $page . ' / ' . $pages . ' 页'
+            . ' · 按' . self::SORTS[$sort];
+        $pageLinks = [];
+        if ($pages > 1) {
+            $from = max(1, $page - 2);
+            $to = min($pages, $page + 2);
+            for ($i = $from; $i <= $to; $i++) {
+                $pageLinks[] = [
+                    'page' => $i,
+                    'current' => $i === $page,
+                    'url' => $this->listingUrl($base, $q, $tags, $sort, $i),
+                ];
+            }
+        }
+        $sortOptions = [];
+        $sortOrder = $q !== '' ? ['relevance', 'newest', 'popular'] : ['newest', 'popular'];
+        foreach ($sortOrder as $key) {
+            $sortOptions[] = ['key' => $key, 'label' => self::SORTS[$key], 'current' => $key === $sort];
         }
 
-        return view('NjitYsm::models', [
+        return [
             'models' => $models,
             'logged_in' => $loggedIn,
             'q' => $q,
-            'tag' => $tag,
+            'tags' => $tags,
+            'tag' => $tags[0] ?? '',
+            'sort' => $sort,
+            'sort_options' => $sortOptions,
+            'page' => $page,
+            'pages' => $pages,
+            'total' => $total,
+            'per_page' => $perPage,
             'is_search' => $isSearch,
-            'hot_tags' => $this->hotTags(),
-            'msg' => session()->pull('ysm_message'),
-            'err' => session()->pull('ysm_error'),
-        ]);
+            'summary' => $summary,
+            'base_url' => $base,
+            'clear_url' => $base,
+            'prev_url' => $page > 1 ? $this->listingUrl($base, $q, $tags, $sort, $page - 1) : '',
+            'next_url' => $page < $pages ? $this->listingUrl($base, $q, $tags, $sort, $page + 1) : '',
+            'page_links' => $pageLinks,
+        ];
     }
 
-    private function searchModels(string $q, string $tag = '', int $limit = 24): array
+    private function listingUrl(string $base, string $q, array $tags, string $sort, int $page = 1, ?array $overrideTags = null, ?string $overrideSort = null): string
     {
-        $params = ['q' => $q, 'depth' => 1, 'limit' => $limit];
-        if ($tag !== '') {
-            $params['tag'] = $tag;
+        $useTags = $overrideTags === null ? $tags : $overrideTags;
+        $useSort = $overrideSort === null ? $sort : $overrideSort;
+        $params = [];
+        if ($q !== '') {
+            $params['q'] = $q;
+        }
+        if (!empty($useTags)) {
+            $params['tags'] = implode(',', $useTags);
+        }
+        $defaultSort = $q !== '' ? 'relevance' : 'newest';
+        if ($useSort !== '' && $useSort !== $defaultSort) {
+            $params['sort'] = $useSort;
+        }
+        if ($page > 1) {
+            $params['page'] = $page;
+        }
+
+        return $base . (empty($params) ? '' : ('?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986)));
+    }
+
+    private function highlight(string $text, string $q): string
+    {
+        $escaped = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+        $q = trim($q);
+        if ($q === '') {
+            return $escaped;
+        }
+        $needle = htmlspecialchars($q, ENT_QUOTES, 'UTF-8');
+        $out = preg_replace('/' . preg_quote($needle, '/') . '/iu', '<mark>$0</mark>', $escaped);
+
+        return is_string($out) ? $out : $escaped;
+    }
+
+    private function searchModelsPage(string $q, array $tags, string $sort, int $page, int $perPage): array
+    {
+        $params = [
+            'q' => $q,
+            'depth' => 1,
+            'limit' => $perPage,
+            'offset' => max(0, ($page - 1) * $perPage),
+            'sort' => $sort,
+        ];
+        if (!empty($tags)) {
+            $params['tag'] = implode(',', $tags);
         }
         $r = $this->hub('GET', '/admin/ysm/search?' . http_build_query($params));
+        if ($r['status'] !== 200 || !is_array($r['json'])) {
+            return ['total' => 0, 'results' => []];
+        }
 
-        return ($r['status'] === 200 && is_array($r['json']['results'] ?? null)) ? $r['json']['results'] : [];
+        return [
+            'total' => (int) ($r['json']['total'] ?? 0),
+            'results' => is_array($r['json']['results'] ?? null) ? $r['json']['results'] : [],
+        ];
     }
 
-    private function hotTags(): array
+    private function hotTagsAll(int $limit = 100): array
     {
-        $r = $this->hub('GET', '/admin/ysm/tags?limit=18');
+        $r = $this->hub('GET', '/admin/ysm/tags?limit=' . $limit);
 
         return ($r['status'] === 200 && is_array($r['json']['tags'] ?? null)) ? $r['json']['tags'] : [];
+    }
+
+    private function hotTagLinks(array $data): array
+    {
+        $out = [];
+        foreach (array_slice($this->hotTagsAll(100), 0, 18) as $t) {
+            $tag = (string) ($t['tag'] ?? '');
+            if ($tag === '') {
+                continue;
+            }
+            $active = in_array($tag, $data['tags'], true);
+            $next = $this->toggleTag($data['tags'], $tag);
+            $out[] = [
+                'tag' => $tag,
+                'count' => (int) ($t['count'] ?? 0),
+                'active' => $active,
+                'url' => $this->listingUrl($data['base_url'], $data['q'], $next, $data['sort'], 1),
+            ];
+        }
+
+        return $out;
+    }
+
+    private function tagGroupLinks(array $data): array
+    {
+        $groups = [];
+        foreach ($this->hotTagsAll(100) as $t) {
+            $tag = (string) ($t['tag'] ?? '');
+            if ($tag === '') {
+                continue;
+            }
+            $pos = strpos($tag, '/');
+            $prefix = $pos === false ? '其他' : substr($tag, 0, $pos);
+            $label = $pos === false ? $tag : substr($tag, $pos + 1);
+            $next = $this->toggleTag($data['tags'], $tag);
+            $groups[$prefix][] = [
+                'tag' => $tag,
+                'label' => $label,
+                'count' => (int) ($t['count'] ?? 0),
+                'active' => in_array($tag, $data['tags'], true),
+                'url' => $this->listingUrl($data['base_url'], $data['q'], $next, $data['sort'], 1),
+            ];
+        }
+        $ordered = [];
+        foreach (self::TAG_GROUPS as $g) {
+            if (!empty($groups[$g])) {
+                $ordered[] = ['label' => $g, 'tags' => $groups[$g]];
+                unset($groups[$g]);
+            }
+        }
+        foreach ($groups as $g => $list) {
+            $ordered[] = ['label' => $g, 'tags' => $list];
+        }
+
+        return $ordered;
+    }
+
+    private function toggleTag(array $tags, string $tag): array
+    {
+        if (in_array($tag, $tags, true)) {
+            return array_values(array_filter($tags, fn ($t) => $t !== $tag));
+        }
+        if (count($tags) >= 6) {
+            return $tags;
+        }
+        $tags[] = $tag;
+
+        return $tags;
     }
 
     public function show(string $model)

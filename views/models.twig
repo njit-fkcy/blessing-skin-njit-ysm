@@ -30,113 +30,411 @@
             <div class="alert alert-danger">{{ err }}</div>
           {% endif %}
 
-          <div class="card card-outline card-primary mb-3">
-            <div class="card-body pb-2">
-              <form method="get" action="{{ url('models') }}" class="form-inline">
-                <div class="input-group" style="max-width:560px;flex:1 1 320px;">
-                  <input type="text" name="q" value="{{ q }}" class="form-control" maxlength="64" placeholder="搜索模型：名字、角色、风格、外观触发词，如「女仆」「樱花和服」「赛博」" aria-label="搜索模型">
-                  {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
-                  <div class="input-group-append">
-                    <button class="btn btn-primary" type="submit"><i class="fas fa-search" aria-hidden="true"></i>&nbsp;搜索</button>
+          <div id="ysm-app" data-results-url="{{ url('models/results') }}" data-suggest-url="{{ url('models/suggest') }}" data-base-url="{{ base_url }}">
+            <div class="card card-outline card-primary mb-3">
+              <div class="card-body pb-2">
+                <form id="ysm-search-form" method="get" action="{{ url('models') }}" class="form-inline" autocomplete="off">
+                  <div class="input-group position-relative" style="max-width:560px;flex:1 1 320px;">
+                    <input type="text" id="ysm-q" name="q" value="{{ q }}" class="form-control" maxlength="64" placeholder="搜索模型：名字、角色、风格、外观触发词，如「女仆」「樱花和服」「赛博」" aria-label="搜索模型" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ysm-suggest">
+                    <div class="input-group-append">
+                      <button class="btn btn-primary" type="submit" id="ysm-search-btn"><i class="fas fa-search" aria-hidden="true"></i>&nbsp;搜索</button>
+                    </div>
+                    <div id="ysm-suggest" class="list-group position-absolute shadow-sm" style="display:none;top:100%;left:0;right:0;z-index:1050;max-height:360px;overflow-y:auto;" role="listbox"></div>
                   </div>
+                  {% if tags is not empty %}
+                    <input type="hidden" name="tags" value="{{ tags|join(',') }}">
+                  {% endif %}
+                  <select id="ysm-sort" name="sort" class="form-control ml-2 mt-2 mt-sm-0" aria-label="排序方式" style="width:auto;">
+                    {% for so in sort_options %}
+                      <option value="{{ so.key }}" {{ so.current ? 'selected' : '' }}>{{ so.label }}</option>
+                    {% endfor %}
+                  </select>
+                  <a class="btn btn-default ml-2 mt-2 mt-sm-0" id="ysm-clear" href="{{ clear_url }}" {% if not is_search %}style="display:none;"{% endif %}>清除筛选</a>
+                </form>
+
+                <div class="mt-2 d-flex flex-wrap align-items-center">
+                  <button type="button" class="btn btn-sm btn-outline-secondary mr-2" id="ysm-filter-toggle">按标签筛选 ▾</button>
+                  <a href="{{ base_url }}" class="small mr-2" data-ajax="1">全部模型</a>
+                  {% if hot_tags is not empty %}
+                    <span class="text-muted small mr-1">热门标签：</span>
+                    {% for t in hot_tags %}
+                      <a class="badge {{ t.active ? 'badge-primary active' : 'badge-light border' }} mr-1 ysm-tag-link" data-ysm-tag="{{ t.tag }}" data-ajax="1" href="{{ t.url }}">{{ t.tag }} ({{ t.count }})</a>
+                    {% endfor %}
+                  {% endif %}
                 </div>
-                {% if is_search %}
-                  <a class="btn btn-default ml-2 mt-2 mt-sm-0" href="{{ url('models') }}">清除筛选</a>
-                {% endif %}
-              </form>
-              {% if hot_tags is not empty %}
-                <div class="mt-2 small">
-                  <span class="text-muted">热门标签：</span>
-                  {% for t in hot_tags %}
-                    <a class="badge {{ t.tag == tag ? 'badge-primary' : 'badge-light border' }} mr-1" href="{{ url('models') }}?tag={{ t.tag|url_encode }}{% if q %}&amp;q={{ q|url_encode }}{% endif %}">{{ t.tag }} ({{ t.count }})</a>
+                <div id="ysm-tag-filter" class="mt-2" style="display:none;">
+                  {% for group in tag_groups %}
+                    <div class="mb-1 small">
+                      <span class="text-muted">{{ group.label }}：</span>
+                      {% for t in group.tags %}
+                        <a class="badge {{ t.active ? 'badge-primary active' : 'badge-light border' }} mr-1 ysm-tag-link" data-ysm-tag="{{ t.tag }}" data-ajax="1" href="{{ t.url }}">{{ t.label }} ({{ t.count }})</a>
+                      {% endfor %}
+                    </div>
                   {% endfor %}
+                  <div class="small text-muted">点击标签可累加筛选（同时满足多个标签），再点一次取消。</div>
                 </div>
-              {% endif %}
+              </div>
+            </div>
+
+            <div id="ysm-results">
+              {{ results_html|raw }}
             </div>
           </div>
-
-          {% if is_search %}
-            <p class="text-muted mb-2">
-              {% if q %}关键词「{{ q }}」{% endif %}{% if tag %} 标签「{{ tag }}」{% endif %} · 找到 {{ models|length }} 个模型{% if q %}（按相关度排序）{% endif %}
-            </p>
-          {% endif %}
-
-          <p class="text-muted">
-            YSM（是，史蒂夫模型）玩家模型，预览为模型真实 3D 渲染效果。公开模型可在此浏览；登录后点击「加入我的衣柜」，加入后才能前往「我的衣柜」选择要使用的服务器；仅上传者自己可用的模型不会出现在这里。
-          </p>
-          <div class="alert alert-info">
-            <strong>玩家：</strong>浏览模型 → 加入我的衣柜 → 在衣柜选择服务器 → 进服按 <code>Alt+Y</code> 选择模型。
-            &nbsp;|&nbsp; <strong>服主 / 加盟服务器：</strong>YSM 模型库已接入统一授权体系，MC 服务器通过 <code>njit-ysm-sync</code> 节点接入统一中控。
-            <a href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">查看 YSM 服主接入教程 →</a>
-            <a href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">进入统一授权控制台 →</a>
-          </div>
-
-          {% if models is empty %}
-            {% if is_search %}
-              <div class="alert alert-info">
-                没有找到匹配的模型，换个关键词或 <a href="{{ url('models') }}">查看全部模型</a>。
-              </div>
-            {% else %}
-              <div class="alert alert-info">
-                还没有公开模型，<a href="{{ url('user/ysm') }}">上传第一个</a>吧。
-              </div>
-            {% endif %}
-          {% else %}
-            <div class="row">
-              {% for m in models %}
-                <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4">
-                  <div class="card h-100">
-                    {% if m.preview_url %}
-                      <img class="card-img-top" src="{{ m.preview_url }}" alt="{{ m.name }}" style="height:220px;object-fit:contain;background:#fff;padding:4px;" loading="lazy">
-                    {% else %}
-                      <div class="d-flex align-items-center justify-content-center bg-light" style="height:220px;">
-                        <i class="fas fa-cube fa-3x text-secondary" aria-hidden="true"></i>
-                      </div>
-                    {% endif %}
-                    <div class="card-body">
-                      <h5 class="card-title mb-1">{{ m.name }}</h5>
-                      {% if not is_search and m.ai_description %}
-                        <p class="card-text small mb-1">{{ m.ai_description }}</p>
-                      {% endif %}
-                      {% if is_search %}
-                        <div class="mb-1">
-                          {% for t in m.tags|slice(0, 3) %}
-                            <span class="badge badge-info mr-1">{{ t }}</span>
-                          {% endfor %}
-                          {% for c in m.cues|slice(0, 4) %}
-                            <span class="badge badge-light border mr-1">{{ c }}</span>
-                          {% endfor %}
-                        </div>
-                        {% if m.summary %}
-                          <p class="card-text small mb-1">{{ m.summary }}</p>
-                        {% endif %}
-                      {% endif %}
-                      <p class="card-text small text-muted mb-1">作者：{{ m.author ?: '未填写' }}</p>
-                      <p class="card-text small text-muted mb-1">上传者：{{ m.uploader ?: '-' }}</p>
-                      <p class="card-text small text-muted mb-0">{{ m.size_human }} · {{ m.selectCount }} 人选用</p>
-                    </div>
-                    <div class="card-footer">
-                      {% if logged_in %}
-                        {% if m.in_closet %}
-                          <a class="btn btn-sm btn-success btn-block" href="{{ url('user/closet') }}"><i class="fas fa-check" aria-hidden="true"></i>&nbsp;已在我的衣柜</a>
-                        {% else %}
-                          <form method="post" action="{{ url('ysm/closet/' ~ m.id) }}" class="mb-2">
-                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-sm btn-primary btn-block"><i class="fas fa-plus" aria-hidden="true"></i>&nbsp;加入我的衣柜</button>
-                          </form>
-                        {% endif %}
-                      {% else %}
-                        <a class="btn btn-sm btn-primary btn-block mb-2" href="{{ url('auth/login') }}">登录后加入衣柜</a>
-                      {% endif %}
-                      <a class="btn btn-sm btn-info btn-block" href="{{ url('models/' ~ m.id) }}">查看详情</a>
-                    </div>
-                  </div>
-                </div>
-              {% endfor %}
-            </div>
-          {% endif %}
         </div>
       </section>
     </div>
   </div>
+{% endblock %}
+
+{% block before_foot %}
+  <script>
+    (function () {
+      var app = document.getElementById('ysm-app');
+      if (!app) return;
+      var resultsUrl = app.getAttribute('data-results-url');
+      var suggestUrl = app.getAttribute('data-suggest-url');
+      var form = document.getElementById('ysm-search-form');
+      var input = document.getElementById('ysm-q');
+      var sortSel = document.getElementById('ysm-sort');
+      var clearBtn = document.getElementById('ysm-clear');
+      var results = document.getElementById('ysm-results');
+      var box = document.getElementById('ysm-suggest');
+      var filterToggle = document.getElementById('ysm-filter-toggle');
+      var filterPanel = document.getElementById('ysm-tag-filter');
+      var HISTORY_KEY = 'njit_ysm_recent_v1';
+      var seq = 0;
+      var sugSeq = 0;
+      var sugItems = [];
+      var sugIndex = -1;
+      var debounceTimer = null;
+
+      function splitTags(raw) {
+        var tags = [];
+        String(raw || '').split(',').forEach(function (t) {
+          t = t.trim();
+          if (t && tags.indexOf(t) < 0) tags.push(t);
+        });
+        return tags;
+      }
+
+      function currentState() {
+        var sp = new URLSearchParams(window.location.search);
+        var sort = sp.get('sort') || '';
+        return {
+          q: sp.get('q') || '',
+          tags: splitTags(sp.get('tags') || sp.get('tag') || ''),
+          sort: sort,
+          page: parseInt(sp.get('page') || '1', 10) || 1
+        };
+      }
+
+      function buildUrl(st) {
+        var p = new URLSearchParams();
+        if (st.q) p.set('q', st.q);
+        if (st.tags && st.tags.length) p.set('tags', st.tags.join(','));
+        if (st.sort) p.set('sort', st.sort);
+        if (st.page && st.page > 1) p.set('page', String(st.page));
+        var s = p.toString();
+        return window.location.pathname + (s ? '?' + s : '');
+      }
+
+      function syncTagLinks(active) {
+        document.querySelectorAll('.ysm-tag-link').forEach(function (a) {
+          var tag = a.getAttribute('data-ysm-tag');
+          if (active.indexOf(tag) >= 0) {
+            a.classList.add('active', 'badge-primary');
+            a.classList.remove('badge-light', 'border');
+          } else {
+            a.classList.remove('active', 'badge-primary');
+            a.classList.add('badge-light', 'border');
+          }
+        });
+      }
+
+      function load(st, push) {
+        var qs = buildUrl(st).split('?')[1] || '';
+        var mySeq = ++seq;
+        results.style.opacity = '0.55';
+        fetch(resultsUrl + (qs ? '?' + qs : ''), {
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          credentials: 'same-origin'
+        }).then(function (r) { return r.json(); }).then(function (data) {
+          if (mySeq !== seq) return;
+          results.innerHTML = data.html || '';
+          results.style.opacity = '';
+          if (push !== false) {
+            try { history.pushState({ ysm: 1 }, '', buildUrl(st)); } catch (e) { }
+          }
+          if (sortSel && data.sort) sortSel.value = data.sort;
+          syncTagLinks(data.tags || (st.tags || []));
+          if (clearBtn) clearBtn.style.display = data.is_search ? '' : 'none';
+          hideSuggest();
+        }).catch(function () {
+          if (mySeq === seq) results.style.opacity = '';
+        });
+      }
+
+      function toggleTag(tag) {
+        var st = currentState();
+        var idx = st.tags.indexOf(tag);
+        if (idx >= 0) st.tags.splice(idx, 1);
+        else if (st.tags.length < 6) st.tags.push(tag);
+        st.page = 1;
+        load(st, true);
+      }
+
+      function loadRecent() {
+        try {
+          var arr = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+          return Array.isArray(arr) ? arr.filter(function (x) { return typeof x === 'string' && x; }) : [];
+        } catch (e) { return []; }
+      }
+
+      function saveRecent(arr) {
+        try { localStorage.setItem(HISTORY_KEY, JSON.stringify(arr.slice(0, 8))); } catch (e) { }
+      }
+
+      function rememberSearch(q) {
+        var arr = loadRecent().filter(function (x) { return x !== q; });
+        arr.unshift(q);
+        saveRecent(arr);
+      }
+
+      function refreshSugItems() {
+        sugItems = box ? Array.prototype.slice.call(box.querySelectorAll('a[data-sug="1"]')) : [];
+        sugIndex = -1;
+      }
+
+      function showBox(flag) {
+        if (!box) return;
+        box.style.display = flag ? 'block' : 'none';
+        if (input) input.setAttribute('aria-expanded', flag ? 'true' : 'false');
+        refreshSugItems();
+      }
+
+      function hideSuggest() {
+        if (!box) return;
+        box.innerHTML = '';
+        showBox(false);
+      }
+
+      function appendHeader(title, extraNode) {
+        var h = document.createElement('div');
+        h.className = 'px-2 py-1 small text-muted bg-light border-top d-flex justify-content-between align-items-center';
+        var s = document.createElement('span');
+        s.textContent = title;
+        h.appendChild(s);
+        if (extraNode) h.appendChild(extraNode);
+        box.appendChild(h);
+      }
+
+      function appendRow(label, hint, attrs) {
+        var a = document.createElement('a');
+        a.className = 'list-group-item list-group-item-action px-2 py-1 small d-flex justify-content-between align-items-center';
+        a.setAttribute('data-sug', '1');
+        a.href = attrs.href || '#';
+        if (attrs.q) a.setAttribute('data-sug-q', attrs.q);
+        if (attrs.tag) a.setAttribute('data-sug-tag', attrs.tag);
+        var l = document.createElement('span');
+        l.textContent = label;
+        a.appendChild(l);
+        if (hint) {
+          var r = document.createElement('span');
+          r.className = 'text-muted ml-2 text-nowrap';
+          r.textContent = hint;
+          a.appendChild(r);
+        }
+        box.appendChild(a);
+      }
+
+      function showRecent() {
+        if (!box) return;
+        var rec = loadRecent();
+        if (!rec.length) { hideSuggest(); return; }
+        box.innerHTML = '';
+        var clear = document.createElement('a');
+        clear.href = '#';
+        clear.className = 'text-danger';
+        clear.textContent = '清空';
+        clear.addEventListener('click', function (e) {
+          e.preventDefault();
+          saveRecent([]);
+          hideSuggest();
+        });
+        appendHeader('最近搜索', clear);
+        rec.forEach(function (q) {
+          appendRow(q, '', { q: q });
+        });
+        showBox(true);
+      }
+
+      function renderSuggest(d) {
+        if (!box) return;
+        box.innerHTML = '';
+        var any = false;
+        var models = d.models || [];
+        var terms = d.terms || [];
+        var tags = d.tags || [];
+        if (models.length) {
+          any = true;
+          appendHeader('模型');
+          models.forEach(function (m) { appendRow(m.name || m.id, m.id || '', { href: m.url }); });
+        }
+        if (terms.length) {
+          any = true;
+          appendHeader('关键词');
+          terms.forEach(function (t) { appendRow(t, '', { q: t }); });
+        }
+        if (tags.length) {
+          any = true;
+          appendHeader('标签（点击筛选）');
+          tags.forEach(function (t) { appendRow(t.tag, (t.count || 0) + ' 个模型', { tag: t.tag }); });
+        }
+        showBox(any);
+      }
+
+      function fetchSuggest(q) {
+        var mySeq = ++sugSeq;
+        fetch(suggestUrl + '?q=' + encodeURIComponent(q), {
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          credentials: 'same-origin'
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (mySeq !== sugSeq) return;
+          if (document.activeElement !== input) return;
+          if ((d.q || '') !== input.value.trim()) return;
+          renderSuggest(d || {});
+        }).catch(function () { });
+      }
+
+      function doSearch(q) {
+        var st = currentState();
+        st.q = q;
+        st.page = 1;
+        if (sortSel) st.sort = sortSel.value;
+        if (input) input.value = q;
+        if (q) rememberSearch(q);
+        hideSuggest();
+        load(st, true);
+      }
+
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var q = input ? input.value.trim() : '';
+          var st = currentState();
+          st.q = q;
+          st.page = 1;
+          if (sortSel) st.sort = sortSel.value;
+          if (q) rememberSearch(q);
+          hideSuggest();
+          load(st, true);
+        });
+      }
+      if (sortSel) {
+        sortSel.addEventListener('change', function () {
+          var st = currentState();
+          st.sort = sortSel.value;
+          st.page = 1;
+          load(st, true);
+        });
+      }
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (input) input.value = '';
+          if (sortSel) sortSel.value = '';
+          hideSuggest();
+          load({ q: '', tags: [], sort: '', page: 1 }, true);
+        });
+      }
+      if (filterToggle && filterPanel) {
+        filterToggle.addEventListener('click', function () {
+          var hidden = filterPanel.style.display === 'none' || !filterPanel.style.display;
+          filterPanel.style.display = hidden ? 'block' : 'none';
+          filterToggle.textContent = hidden ? '按标签筛选 ▴' : '按标签筛选 ▾';
+        });
+      }
+
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[data-ajax="1"]') : null;
+        if (!a) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+        var href = a.getAttribute('href') || '';
+        if (href.indexOf('models') < 0) return;
+        e.preventDefault();
+        var tag = a.getAttribute('data-ysm-tag');
+        if (tag) { toggleTag(tag); return; }
+        var sp = new URLSearchParams((href.split('?')[1]) || '');
+        var st = currentState();
+        st.q = sp.get('q') || '';
+        st.tags = splitTags(sp.get('tags') || '');
+        st.sort = sp.get('sort') || '';
+        st.page = parseInt(sp.get('page') || '1', 10) || 1;
+        if (input) input.value = st.q;
+        load(st, true);
+      });
+
+      if (box) {
+        box.addEventListener('click', function (e) {
+          var a = e.target.closest ? e.target.closest('a[data-sug="1"]') : null;
+          if (!a) return;
+          e.preventDefault();
+          var tag = a.getAttribute('data-sug-tag');
+          var q = a.getAttribute('data-sug-q');
+          if (tag) { toggleTag(tag); hideSuggest(); return; }
+          if (q) { doSearch(q); return; }
+          var href = a.getAttribute('href');
+          if (href && href !== '#') window.location.href = href;
+        });
+      }
+
+      if (input) {
+        input.addEventListener('input', function () {
+          var q = input.value.trim();
+          clearTimeout(debounceTimer);
+          if (!q) { showRecent(); return; }
+          debounceTimer = setTimeout(function () { fetchSuggest(q); }, 200);
+        });
+        input.addEventListener('focus', function () {
+          var q = input.value.trim();
+          if (q) fetchSuggest(q); else showRecent();
+        });
+        input.addEventListener('keydown', function (e) {
+          if (!box || box.style.display !== 'block') return;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!sugItems.length) return;
+            e.preventDefault();
+            sugIndex += (e.key === 'ArrowDown' ? 1 : -1);
+            if (sugIndex < 0) sugIndex = sugItems.length - 1;
+            if (sugIndex >= sugItems.length) sugIndex = 0;
+            sugItems.forEach(function (it, i) { it.classList.toggle('active', i === sugIndex); });
+            var cur = sugItems[sugIndex];
+            if (cur && cur.getAttribute('data-sug-q')) input.value = cur.getAttribute('data-sug-q');
+          } else if (e.key === 'Enter') {
+            if (sugIndex >= 0 && sugItems[sugIndex]) {
+              e.preventDefault();
+              var it = sugItems[sugIndex];
+              var tag = it.getAttribute('data-sug-tag');
+              var q = it.getAttribute('data-sug-q');
+              if (tag) { toggleTag(tag); hideSuggest(); }
+              else if (q) doSearch(q);
+              else if (it.getAttribute('href')) window.location.href = it.getAttribute('href');
+            }
+          } else if (e.key === 'Escape') {
+            hideSuggest();
+          }
+        });
+      }
+
+      document.addEventListener('click', function (e) {
+        if (!box || box.style.display !== 'block') return;
+        if (e.target === input || box.contains(e.target)) return;
+        hideSuggest();
+      });
+
+      window.addEventListener('popstate', function () {
+        load(currentState(), false);
+      });
+    })();
+  </script>
 {% endblock %}

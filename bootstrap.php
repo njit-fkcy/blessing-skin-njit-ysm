@@ -9,6 +9,9 @@ return function (Dispatcher $events) {
         Route::middleware('web')->group(function () {
             // 独立的模型库（不放在皮肤库分类里）
             Route::get('models', 'NjitYsm\Controllers\YsmController@index');
+            // 常规浏览器式检索：联想词与无刷新局部结果（须在 models/{model} 之前注册）
+            Route::get('models/suggest', 'NjitYsm\Controllers\YsmController@suggest');
+            Route::get('models/results', 'NjitYsm\Controllers\YsmController@results');
             Route::get('models/{model}', 'NjitYsm\Controllers\YsmController@show')
                 ->where('model', '[A-Za-z0-9_-]+');
             // 旧地址兼容重定向

@@ -1,0 +1,119 @@
+{% if is_search or total > 0 %}
+  <p class="text-muted mb-2 ysm-summary" id="ysm-summary">{{ summary }}</p>
+{% endif %}
+{% if is_search %}
+  {% if tags is not empty %}
+    <p class="small mb-2">
+      <span class="text-muted">已选标签：</span>
+      {% for t in tags %}
+        <span class="badge badge-primary mr-1">{{ t }}</span>
+      {% endfor %}
+    </p>
+  {% endif %}
+{% else %}
+  <p class="text-muted">
+    YSM（是，史蒂夫模型）玩家模型，预览为模型真实 3D 渲染效果。公开模型可在此浏览；登录后点击「加入我的衣柜」，加入后才能前往「我的衣柜」选择要使用的服务器；仅上传者自己可用的模型不会出现在这里。
+  </p>
+  <div class="alert alert-info">
+    <strong>玩家：</strong>浏览模型 → 加入我的衣柜 → 在衣柜选择服务器 → 进服按 <code>Alt+Y</code> 选择模型。
+    &nbsp;|&nbsp; <strong>服主 / 加盟服务器：</strong>YSM 模型库已接入统一授权体系，MC 服务器通过 <code>njit-ysm-sync</code> 节点接入统一中控。
+    <a href="https://www.njit-fkcy.top/console/guide#ysm" target="_blank" rel="noopener">查看 YSM 服主接入教程 →</a>
+    <a href="https://www.njit-fkcy.top/console" target="_blank" rel="noopener">进入统一授权控制台 →</a>
+  </div>
+{% endif %}
+
+{% if models is empty %}
+  {% if is_search %}
+    <div class="alert alert-info">
+      没有找到匹配的模型，换个关键词或 <a href="{{ clear_url }}">查看全部模型</a>。
+    </div>
+  {% else %}
+    <div class="alert alert-info">
+      还没有公开模型，<a href="{{ url('user/ysm') }}">上传第一个</a>吧。
+    </div>
+  {% endif %}
+{% else %}
+  <div class="row">
+    {% for m in models %}
+      <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4">
+        <div class="card h-100">
+          {% if m.preview_url %}
+            <img class="card-img-top" src="{{ m.preview_url }}" alt="{{ m.name }}" style="height:220px;object-fit:contain;background:#fff;padding:4px;" loading="lazy">
+          {% else %}
+            <div class="d-flex align-items-center justify-content-center bg-light" style="height:220px;">
+              <i class="fas fa-cube fa-3x text-secondary" aria-hidden="true"></i>
+            </div>
+          {% endif %}
+          <div class="card-body">
+            <h5 class="card-title mb-1">{% if m.name_html %}{{ m.name_html|raw }}{% else %}{{ m.name }}{% endif %}</h5>
+            {% if is_search %}
+              {% if m.tags is not empty %}
+                <div class="mb-1">
+                  {% for t in m.tags|slice(0, 3) %}
+                    <span class="badge badge-info mr-1">{{ t }}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% if m.cue_items is not empty %}
+                <div class="mb-1">
+                  {% for c in m.cue_items|slice(0, 4) %}
+                    <span class="badge badge-light border mr-1">{{ c.html|raw }}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% if m.summary_html %}
+                <p class="card-text small mb-1">{{ m.summary_html|raw }}</p>
+              {% endif %}
+            {% elseif m.ai_description %}
+              <p class="card-text small mb-1">{{ m.ai_description }}</p>
+            {% endif %}
+            <p class="card-text small text-muted mb-1">作者：{{ m.author ?: '未填写' }}</p>
+            <p class="card-text small text-muted mb-1">上传者：{{ m.uploader ?: '-' }}</p>
+            <p class="card-text small text-muted mb-0">{{ m.size_human }} · {{ m.selectCount }} 人选用</p>
+          </div>
+          <div class="card-footer">
+            {% if logged_in %}
+              {% if m.in_closet %}
+                <a class="btn btn-sm btn-success btn-block" href="{{ url('user/closet') }}"><i class="fas fa-check" aria-hidden="true"></i>&nbsp;已在我的衣柜</a>
+              {% else %}
+                <form method="post" action="{{ url('ysm/closet/' ~ m.id) }}" class="mb-2">
+                  <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-primary btn-block"><i class="fas fa-plus" aria-hidden="true"></i>&nbsp;加入我的衣柜</button>
+                </form>
+              {% endif %}
+            {% else %}
+              <a class="btn btn-sm btn-primary btn-block mb-2" href="{{ url('auth/login') }}">登录后加入衣柜</a>
+            {% endif %}
+            <a class="btn btn-sm btn-info btn-block" href="{{ url('models/' ~ m.id) }}">查看详情</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if pages > 1 %}
+  <nav aria-label="模型分页" class="mt-2">
+    <ul class="pagination pagination-sm justify-content-center flex-wrap">
+      {% if prev_url %}
+        <li class="page-item"><a class="page-link" href="{{ prev_url }}" data-ajax="1" rel="prev">上一页</a></li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">上一页</span></li>
+      {% endif %}
+      {% for pl in page_links %}
+        <li class="page-item {{ pl.current ? 'active' : '' }}">
+          {% if pl.current %}
+            <span class="page-link">{{ pl.page }}</span>
+          {% else %}
+            <a class="page-link" href="{{ pl.url }}" data-ajax="1">{{ pl.page }}</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+      {% if next_url %}
+        <li class="page-item"><a class="page-link" href="{{ next_url }}" data-ajax="1" rel="next">下一页</a></li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">下一页</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+{% endif %}
