@@ -183,25 +183,59 @@ class YsmController extends Controller
 
     // ---------- 独立模型库 ----------
 
-    public function index()
+    public function index(Request $request)
     {
         $loggedIn = Auth::check();
         $inCloset = $loggedIn ? array_flip($this->closetIds($this->accountId())) : [];
+        $q = trim((string) $request->query('q', ''));
+        $tag = trim((string) $request->query('tag', ''));
+        $isSearch = $q !== '' || $tag !== '';
         $models = [];
-        foreach ($this->allModels() as $m) {
-            if (($m['status'] ?? '') === 'active' && ($m['visibility'] ?? '') === 'public') {
-                $d = $this->decorate($m);
+        if ($isSearch) {
+            // 宫殿化检索：P1 简介 / P0.5 触发词与标签 / P2 仅给预览与下载指针
+            foreach ($this->searchModels($q, $tag) as $item) {
+                $d = $this->decorate($item);
                 $d['in_closet'] = isset($inCloset[$d['id']]);
                 $models[] = $d;
+            }
+        } else {
+            foreach ($this->allModels() as $m) {
+                if (($m['status'] ?? '') === 'active' && ($m['visibility'] ?? '') === 'public') {
+                    $d = $this->decorate($m);
+                    $d['in_closet'] = isset($inCloset[$d['id']]);
+                    $models[] = $d;
+                }
             }
         }
 
         return view('NjitYsm::models', [
             'models' => $models,
             'logged_in' => $loggedIn,
+            'q' => $q,
+            'tag' => $tag,
+            'is_search' => $isSearch,
+            'hot_tags' => $this->hotTags(),
             'msg' => session()->pull('ysm_message'),
             'err' => session()->pull('ysm_error'),
         ]);
+    }
+
+    private function searchModels(string $q, string $tag = '', int $limit = 24): array
+    {
+        $params = ['q' => $q, 'depth' => 1, 'limit' => $limit];
+        if ($tag !== '') {
+            $params['tag'] = $tag;
+        }
+        $r = $this->hub('GET', '/admin/ysm/search?' . http_build_query($params));
+
+        return ($r['status'] === 200 && is_array($r['json']['results'] ?? null)) ? $r['json']['results'] : [];
+    }
+
+    private function hotTags(): array
+    {
+        $r = $this->hub('GET', '/admin/ysm/tags?limit=18');
+
+        return ($r['status'] === 200 && is_array($r['json']['tags'] ?? null)) ? $r['json']['tags'] : [];
     }
 
     public function show(string $model)

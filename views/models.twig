@@ -30,6 +30,37 @@
             <div class="alert alert-danger">{{ err }}</div>
           {% endif %}
 
+          <div class="card card-outline card-primary mb-3">
+            <div class="card-body pb-2">
+              <form method="get" action="{{ url('models') }}" class="form-inline">
+                <div class="input-group" style="max-width:560px;flex:1 1 320px;">
+                  <input type="text" name="q" value="{{ q }}" class="form-control" maxlength="64" placeholder="搜索模型：名字、角色、风格、外观触发词，如「女仆」「樱花和服」「赛博」" aria-label="搜索模型">
+                  {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+                  <div class="input-group-append">
+                    <button class="btn btn-primary" type="submit"><i class="fas fa-search" aria-hidden="true"></i>&nbsp;搜索</button>
+                  </div>
+                </div>
+                {% if is_search %}
+                  <a class="btn btn-default ml-2 mt-2 mt-sm-0" href="{{ url('models') }}">清除筛选</a>
+                {% endif %}
+              </form>
+              {% if hot_tags is not empty %}
+                <div class="mt-2 small">
+                  <span class="text-muted">热门标签：</span>
+                  {% for t in hot_tags %}
+                    <a class="badge {{ t.tag == tag ? 'badge-primary' : 'badge-light border' }} mr-1" href="{{ url('models') }}?tag={{ t.tag|url_encode }}{% if q %}&amp;q={{ q|url_encode }}{% endif %}">{{ t.tag }} ({{ t.count }})</a>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if is_search %}
+            <p class="text-muted mb-2">
+              {% if q %}关键词「{{ q }}」{% endif %}{% if tag %} 标签「{{ tag }}」{% endif %} · 找到 {{ models|length }} 个模型{% if q %}（按相关度排序）{% endif %}
+            </p>
+          {% endif %}
+
           <p class="text-muted">
             YSM（是，史蒂夫模型）玩家模型，预览为模型真实 3D 渲染效果。公开模型可在此浏览；登录后点击「加入我的衣柜」，加入后才能前往「我的衣柜」选择要使用的服务器；仅上传者自己可用的模型不会出现在这里。
           </p>
@@ -41,9 +72,15 @@
           </div>
 
           {% if models is empty %}
-            <div class="alert alert-info">
-              还没有公开模型，<a href="{{ url('user/ysm') }}">上传第一个</a>吧。
-            </div>
+            {% if is_search %}
+              <div class="alert alert-info">
+                没有找到匹配的模型，换个关键词或 <a href="{{ url('models') }}">查看全部模型</a>。
+              </div>
+            {% else %}
+              <div class="alert alert-info">
+                还没有公开模型，<a href="{{ url('user/ysm') }}">上传第一个</a>吧。
+              </div>
+            {% endif %}
           {% else %}
             <div class="row">
               {% for m in models %}
@@ -58,6 +95,19 @@
                     {% endif %}
                     <div class="card-body">
                       <h5 class="card-title mb-1">{{ m.name }}</h5>
+                      {% if is_search %}
+                        <div class="mb-1">
+                          {% for t in m.tags|slice(0, 3) %}
+                            <span class="badge badge-info mr-1">{{ t }}</span>
+                          {% endfor %}
+                          {% for c in m.cues|slice(0, 4) %}
+                            <span class="badge badge-light border mr-1">{{ c }}</span>
+                          {% endfor %}
+                        </div>
+                        {% if m.summary %}
+                          <p class="card-text small mb-1">{{ m.summary }}</p>
+                        {% endif %}
+                      {% endif %}
                       <p class="card-text small text-muted mb-1">作者：{{ m.author ?: '未填写' }}</p>
                       <p class="card-text small text-muted mb-1">上传者：{{ m.uploader ?: '-' }}</p>
                       <p class="card-text small text-muted mb-0">{{ m.size_human }} · {{ m.selectCount }} 人选用</p>
