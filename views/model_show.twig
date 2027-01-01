@@ -56,7 +56,14 @@
                   <tr><th>选用人数</th><td>{{ model.selectCount }}</td></tr>
                 </tbody>
               </table>
+              {% if model.ai_description %}
+                <div class="p-2 mb-2 rounded border border-info" style="white-space:pre-wrap;">
+                  <div class="small text-info mb-1"><i class="fas fa-image" aria-hidden="true"></i>&nbsp;AI 看图说明（根据三视图生成，仅供参考）</div>
+                  {{ model.ai_description }}
+                </div>
+              {% endif %}
               {% if model.description %}
+                <div class="small text-muted mb-1">作者简介</div>
                 <div class="p-2 bg-light rounded" style="white-space:pre-wrap;">{{ model.description }}</div>
               {% endif %}
               <div class="mt-3">

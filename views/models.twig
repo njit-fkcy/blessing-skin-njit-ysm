@@ -95,6 +95,9 @@
                     {% endif %}
                     <div class="card-body">
                       <h5 class="card-title mb-1">{{ m.name }}</h5>
+                      {% if not is_search and m.ai_description %}
+                        <p class="card-text small mb-1">{{ m.ai_description }}</p>
+                      {% endif %}
                       {% if is_search %}
                         <div class="mb-1">
                           {% for t in m.tags|slice(0, 3) %}
